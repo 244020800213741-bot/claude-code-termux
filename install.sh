@@ -62,7 +62,11 @@ install_native() {
   local loader="$PREFIX/glibc/lib/ld-linux-aarch64.so.1"
 
   echo "==> Instalando glibc de Termux y herramientas"
-  pkg install -y glibc-repo
+  if ! pkg install -y glibc-repo; then
+    echo "No existe glibc-repo en tus repositorios. Suele pasar con el Termux de Google Play (repo termux.net)," >&2
+    echo "que no trae glibc. Instala Termux de F-Droid o GitHub, o usa el modo Ubuntu: bash install.sh" >&2
+    exit 1
+  fi
   pkg install -y glibc-runner patchelf curl jq ripgrep
 
   echo "==> Consultando la última versión oficial de Claude Code"
