@@ -7,6 +7,8 @@ set -euo pipefail
 PREFIX="${PREFIX:-/data/data/com.termux/files/usr}"
 REPO_RAW="https://raw.githubusercontent.com/244020800213741-bot/claude-code-termux/main"
 DISTRO=ubuntu
+# shortcut: 2.1.347+ trae Bun 1.5.0, que se cae en arm64 (oven-sh/bun#50912); subirlo cuando Bun lo arregle.
+CLAUDE_VERSION="${CLAUDE_VERSION:-2.1.346}"
 
 if [ ! -d "$PREFIX/bin" ] || ! command -v pkg >/dev/null; then
   echo "Este instalador es para Termux (de F-Droid o GitHub)." >&2
@@ -35,8 +37,8 @@ install_proot() {
     export DEBIAN_FRONTEND=noninteractive
     apt-get update
     apt-get install -y curl ca-certificates git ripgrep
-    curl -fsSL https://claude.ai/install.sh | bash
-  '
+    curl -fsSL https://claude.ai/install.sh | bash -s "$1"
+  ' _ "$CLAUDE_VERSION"
 
   echo "==> Creando el comando global: $PREFIX/bin/claude"
   cat > "$PREFIX/bin/claude" <<'EOF'
@@ -48,7 +50,11 @@ case "$PWD/" in
   "$HOME"/*|/) ;;
   *) binds+=(--bind "$PWD:$PWD") ;;
 esac
-exec proot-distro login ubuntu --shared-tmp "${binds[@]}" --work-dir "$PWD" -- /root/.local/bin/claude "$@"
+proot-distro login ubuntu --shared-tmp "${binds[@]}" --work-dir "$PWD" -- \
+  /usr/bin/env DISABLE_AUTOUPDATER=1 /root/.local/bin/claude "$@"
+rc=$?
+printf '\e[?1000l\e[?1002l\e[?1003l\e[?1006l\e[?25h'  # si Claude se cae, apaga el modo ratón que deja la terminal
+exit $rc
 EOF
   chmod 755 "$PREFIX/bin/claude"
 }
@@ -58,7 +64,7 @@ install_native() {
   [ "$(uname -m)" = aarch64 ] || { echo "El modo nativo solo funciona en arm64. Usa el modo Ubuntu (sin --native)." >&2; exit 1; }
 
   local dir="$PREFIX/share/claude-termux"
-  local meta_url="https://registry.npmjs.org/@anthropic-ai/claude-code-linux-arm64/latest"
+  local meta_url="https://registry.npmjs.org/@anthropic-ai/claude-code-linux-arm64/$CLAUDE_VERSION"
   local loader="$PREFIX/glibc/lib/ld-linux-aarch64.so.1"
 
   echo "==> Instalando glibc de Termux y herramientas"
@@ -69,7 +75,7 @@ install_native() {
   fi
   pkg install -y glibc-runner patchelf curl jq ripgrep
 
-  echo "==> Consultando la última versión oficial de Claude Code"
+  echo "==> Consultando Claude Code $CLAUDE_VERSION en npm"
   local meta version tarball integrity
   meta="$(curl -fsSL "$meta_url")"
   version="$(jq -r .version <<<"$meta")"
@@ -118,7 +124,7 @@ EOF
 #!/data/data/com.termux/files/usr/bin/bash
 # claude para Termux (modo nativo): binario oficial de Anthropic con el cargador glibc de Termux.
 if [ "\${1:-}" = update ]; then
-  exec bash -c "curl -fsSL $REPO_RAW/install.sh | bash -s -- --native"
+  exec bash -c "curl -fsSL $REPO_RAW/install.sh | CLAUDE_VERSION=\${CLAUDE_VERSION:-$CLAUDE_VERSION} bash -s -- --native"
 fi
 # termux-exec (LD_PRELOAD) es de Bionic y tumba procesos glibc; se guarda y se devuelve en las shells de Claude.
 export CLAUDE_TERMUX_LD_PRELOAD="\${LD_PRELOAD:-}"
@@ -129,7 +135,10 @@ export BUN_FEATURE_FLAG_DISABLE_EPOLL_PWAIT2=1  # Android 11-14 bloquea epoll_pw
 export USE_BUILTIN_RIPGREP=0                    # usa el rg de Termux
 export DISABLE_AUTOUPDATER=1                    # el actualizador pondría un binario sin parchar; usa: claude update
 export CLAUDE_CODE_TMPDIR="\${TMPDIR:-$PREFIX/tmp}"
-exec "$dir/claude" "\$@"
+"$dir/claude" "\$@"
+rc=\$?
+printf '\e[?1000l\e[?1002l\e[?1003l\e[?1006l\e[?25h'  # si Claude se cae, apaga el modo ratón que deja la terminal
+exit \$rc
 EOF
   chmod 755 "$PREFIX/bin/claude"
 }

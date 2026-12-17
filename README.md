@@ -54,9 +54,19 @@ Claude Code solo se publica como binario de Linux con glibc, y Android usa Bioni
 
 Este repo no incluye ni redistribuye Claude Code: siempre se descarga de Anthropic y se usa bajo [sus términos](https://www.anthropic.com/legal/commercial-terms).
 
+## Versión fijada
+
+El instalador pone **Claude Code 2.1.346**. Las versiones 2.1.347 en adelante traen Bun 1.5.0, que se cae en ARM64 con `panic: malloc: pointer is not the start of an allocated block` ([oven-sh/bun#50912](https://github.com/oven-sh/bun/issues/50912)). Por eso el actualizador automático va apagado. Para probar otra versión:
+
+```bash
+curl -fsSL https://raw.githubusercontent.com/244020800213741-bot/claude-code-termux/main/install.sh | CLAUDE_VERSION=latest bash
+```
+
+Si la pantalla se queda llena de `65;57;25M` tras un cierre inesperado, escribe `reset` y Enter.
+
 ## Actualizar
 
-`claude update` en los dos modos. En el nativo vuelve a correr el instalador y solo cambia la versión si la nueva arranca.
+Vuelve a correr el instalador (con `CLAUDE_VERSION=` si quieres otra versión). En el modo nativo `claude update` hace eso mismo, y solo cambia la versión si la nueva arranca. En el modo Ubuntu no uses `claude update`: subiría a la versión que se cae.
 
 ## Desinstalar
 
